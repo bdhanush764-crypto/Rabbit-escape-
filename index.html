@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD Tech Studio</title>
+
+<style>
+body {
+  margin:0;
+  background:black;
+  color:white;
+  text-align:center;
+  font-family:sans-serif;
+}
+
+/* INTRO */
+#intro {
+  position:fixed;
+  width:100%;
+  height:100%;
+  background:black;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  z-index:999;
+}
+
+.logo {
+  font-size:60px;
+  font-weight:bold;
+  background: linear-gradient(45deg, orange, yellow, cyan);
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: zoom 3s ease forwards;
+}
+
+@keyframes zoom {
+  from { transform:scale(0); opacity:0; }
+  to { transform:scale(1); opacity:1; }
+}
+
+/* HOME */
+#home { display:none; }
+
+.level-btn {
+  margin:5px;
+  padding:10px;
+  width:60px;
+}
+
+/* GAME */
+#gamePage { display:none; }
+
+#game {
+  display:grid;
+  grid-template-columns: repeat(8, 40px);
+  gap:2px;
+  justify-content:center;
+  margin-top:10px;
+}
+
+.cell { width:40px; height:40px; background:#111; }
+.rabbit { background:yellow; }
+.fox { background:red; }
+.goal { background:green; }
+.wall { background:blue; }
+
+button { padding:10px; margin:5px; }
+</style>
+</head>
+
+<body>
+
+<!-- INTRO -->
+<div id="intro">
+  <div class="logo">DD TECH studio</div>
+</div>
+
+<!-- HOME -->
+<div id="home">
+  <h2>Select Level</h2>
+  <div id="levels"></div>
+</div>
+
+<!-- GAME -->
+<div id="gamePage">
+  <h2 id="levelText"></h2>
+  <div id="game"></div>
+
+  <div>
+    <button onclick="move(0,-1)">⬆️</button><br>
+    <button onclick="move(-1,0)">⬅️</button>
+    <button onclick="move(0,1)">⬇️</button>
+    <button onclick="move(1,0)">➡️</button>
+  </div>
+
+  <button onclick="goHome()">⬅ Back</button>
+</div>
+
+<script>
+
+/* INTRO */
+setTimeout(()=>{
+  document.getElementById("intro").style.display="none";
+  document.getElementById("home").style.display="block";
+},3000);
+
+
+/* LEVEL SYSTEM */
+const size = 8;
+let level = 0;
+
+function generateLevel(lvl){
+  let rabbit = {x: lvl%3, y: lvl%4};
+  let fox = {x: 7-(lvl%3), y: 7-(lvl%4)};
+  let goal = {x: 7, y: (lvl*2)%8};
+
+  let walls = [];
+  let count = Math.min(3 + Math.floor(lvl/5), 12);
+
+  for(let i=0;i<count;i++){
+    let wx = 2 + (i % 4);
+    let wy = (i + lvl) % 8;
+
+    if((wx===rabbit.x && wy===rabbit.y) || (wx===goal.x && wy===goal.y)) continue;
+
+    walls.push([wx,wy]);
+  }
+
+  return {rabbit, fox, goal, walls};
+}
+
+/* HOME LEVEL BUTTONS */
+let levelContainer = document.getElementById("levels");
+
+for(let i=0;i<100;i++){
+  let btn=document.createElement("button");
+  btn.innerText=i+1;
+  btn.className="level-btn";
+  btn.onclick=()=>startLevel(i);
+  levelContainer.appendChild(btn);
+}
+
+/* GAME VARIABLES */
+let rabbit, fox, goal, walls;
+
+function startLevel(lvl){
+  level = lvl;
+
+  let data = generateLevel(level);
+  rabbit = data.rabbit;
+  fox = data.fox;
+  goal = data.goal;
+  walls = data.walls;
+
+  document.getElementById("home").style.display="none";
+  document.getElementById("gamePage").style.display="block";
+
+  draw();
+}
+
+function goHome(){
+  document.getElementById("gamePage").style.display="none";
+  document.getElementById("home").style.display="block";
+}
+
+/* DRAW */
+function draw(){
+  let g=document.getElementById("game");
+  g.innerHTML="";
+  document.getElementById("levelText").innerText="Level "+(level+1);
+
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      let d=document.createElement("div");
+      d.className="cell";
+
+      if(x===rabbit.x && y===rabbit.y) d.classList.add("rabbit");
+      else if(x===fox.x && y===fox.y) d.classList.add("fox");
+      else if(x===goal.x && y===goal.y) d.classList.add("goal");
+
+      walls.forEach(w=>{
+        if(w[0]===x && w[1]===y) d.classList.add("wall");
+      });
+
+      g.appendChild(d);
+    }
+  }
+}
+
+/* MOVE */
+function move(dx,dy){
+  let nx=rabbit.x+dx;
+  let ny=rabbit.y+dy;
+
+  if(nx<0||ny<0||nx>=size||ny>=size) return;
+
+  rabbit.x=nx;
+  rabbit.y=ny;
+
+  moveFox();
+  check();
+  draw();
+}
+
+/* FOX AI */
+function moveFox(){
+  let dx=rabbit.x-fox.x;
+  let dy=rabbit.y-fox.y;
+
+  let nx=fox.x;
+  let ny=fox.y;
+
+  if(Math.abs(dx)>Math.abs(dy)){
+    nx += dx>0?1:-1;
+  } else {
+    ny += dy>0?1:-1;
+  }
+
+  let blocked = walls.some(w=>w[0]===nx && w[1]===ny);
+
+  if(!blocked){
+    fox.x=nx;
+    fox.y=ny;
+  }
+}
+
+/* CHECK */
+function check(){
+  if(rabbit.x===fox.x && rabbit.y===fox.y){
+    alert("❌ Caught!");
+    startLevel(level);
+  }
+
+  if(rabbit.x===goal.x && rabbit.y===goal.y){
+    alert("🏆 Level Complete!");
+    if(level<99) startLevel(level+1);
+    else goHome();
+  }
+}
+
+</script>
+
+</body>
+</html>
